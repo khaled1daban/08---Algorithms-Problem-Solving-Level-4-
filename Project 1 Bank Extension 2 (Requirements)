@@ -1,0 +1,1418 @@
+// Project 1 Bank Extension 2 (Requirements)
+
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <iomanip>
+#include <cctype> 
+
+using namespace std;
+struct sClient
+{
+	string AccountNumber = "";
+	string PinCode = "";
+	string Name = "";
+	string Phone = "";
+	double AccountBalance = 0.0;
+	bool MarkForDelete = false;
+
+};
+struct stUser 
+{
+	string UserName = ""; 
+	string Password = "";
+	int Permissions = 0;
+	bool MarkForDelete = false;
+};
+enum enMainMenueOptions {
+	eListClients = 1, eAddNewClient = 2, eDeleteClient = 3,
+	eUpdateClient = 4, eFindClient = 5, eShowTransactionsMenue = 6,
+	eManageUsers = 7, eExit = 8
+};
+enum enTransactionMenue {
+	eDeposit = 1, eWithdraw = 2,
+	eShowTotalbalances = 3, eShowMainMenue = 4
+};
+enum enManageUsersMenue {
+	eListUser = 1,eAddNewUser = 2, eDeleteUser = 3, 
+	eUpdateUser = 4, eFindUser = 5, eMainMenu = 6
+};
+enum enMainMenuePermissions
+{
+	eAll = -1,
+	pListClients = 1,
+	pAddNewClient = 2,
+	pDeleteClient = 4,
+	pUpdateClients = 8,
+	pFindClient = 16,
+	pTranactions = 32,
+	pManageUsers = 64
+};
+const string ClientsFileName = "Clients.txt";
+const string UsersFileName = "Users.txt";
+stUser CurrentUser;
+
+void ShowMainMenue();
+void ShowTransactionsMenue();
+void ShowManageUsersMenue();
+bool CheckAccessPermission(enMainMenuePermissions Permission);
+void Login();
+
+void GoBackToMainMenue();
+bool ClientExistsByAccountNumber(string AccountNumber, string  FileName);
+sClient ReadNewClient()
+{
+
+	sClient Client;
+	cout << "Entear Account Number: ";
+	getline(cin >> ws, Client.AccountNumber);
+
+	while (ClientExistsByAccountNumber(Client.AccountNumber, ClientsFileName))
+	{
+
+		cout << "\nClient with [" << Client.AccountNumber <<
+			"]already exists, Enter another Account Number ? \n";
+
+		getline(cin >> ws, Client.AccountNumber);
+	}
+	cout << "Entear Pin Code: ";
+	getline(cin, Client.PinCode);
+	cout << "Entear Name: ";
+	getline(cin, Client.Name);
+	cout << "Entear Phone: ";
+	getline(cin, Client.Phone);
+	cout << "Entear Account Balance: ";
+	cin >> Client.AccountBalance;
+
+	return Client;
+
+
+
+
+
+
+
+
+
+}
+string ReadClientAccountNumber()
+{
+	string AccountNumber = "";
+	cout << "Pleas Entear Account Number: ";
+	cin >> AccountNumber;
+	return AccountNumber;
+}
+string ConvertRecordToLine(sClient Client, string Seperator = "#//#")
+{
+	string stClientRead = "";
+	stClientRead += Client.AccountNumber + Seperator;
+	stClientRead += Client.PinCode + Seperator;
+	stClientRead += Client.Name + Seperator;
+	stClientRead += Client.Phone + Seperator;
+	stClientRead += to_string(Client.AccountBalance);
+
+	return stClientRead;
+}
+vector<string> SplitString(string S1, string Delim)
+{
+	vector<string> vString;
+	short pos = 0;
+	string sWord; // define a string variable
+	// use find() function to get the position of the delimiters
+	while ((pos = S1.find(Delim)) != std::string::npos)
+	{
+		sWord = S1.substr(0, pos); // store the word
+		if (sWord != "")
+		{
+			vString.push_back(sWord);
+		}
+		S1.erase(0, pos + Delim.length());
+	}
+	if (S1 != "")
+	{
+		vString.push_back(S1); // it adds last word of the string.
+	}
+	return vString;
+}
+void AddDataLineToFile(string FileName, string stDataLine)
+{
+	fstream MyFile;
+	MyFile.open(FileName, ios::out | ios::app);
+	if (MyFile.is_open())
+	{
+		cout << endl;
+		MyFile << stDataLine << endl;
+		MyFile.close();
+	}
+}
+void AddNewClient()
+{
+	sClient Client;
+	Client = ReadNewClient();
+
+	AddDataLineToFile(ClientsFileName, ConvertRecordToLine(Client, "#//#"));
+}
+void AddNewClients()
+{
+	char AddMor;
+	do
+	{
+		cout << "Adding New Client:\n\n";
+		AddNewClient();
+
+		cout << "\nClient Added Successfully, do you want to add more clients? Y/N? ";
+		cin >> AddMor;
+
+	} while (toupper(AddMor) == 'Y');
+}
+void printLineDatat(sClient Client)
+{
+	cout << "\n\nThe following is the extracted client record:\n";
+	cout << "\nAccountNumber: " << Client.AccountNumber;
+	cout << "\nPinCode: " << Client.PinCode;
+	cout << "\nName: " << Client.Name;
+	cout << "\nPhone: " << Client.Phone;
+	cout << "\nAccountBalance: " << Client.AccountBalance;
+
+}
+sClient ConvertLinetoRecord(string Line, string Seperator = "#//#")
+{
+	sClient Client;
+	vector <string >vClientData;
+	vClientData = SplitString(Line, Seperator);
+
+	Client.AccountNumber = vClientData[0];
+	Client.PinCode = vClientData[1];
+	Client.Name = vClientData[2];
+	Client.Phone = vClientData[3];
+	Client.AccountBalance = stod(vClientData[4]);
+
+	return Client;
+}
+bool ClientExistsByAccountNumber(string AccountNumber, string  FileName)
+{
+	vector <sClient >vClientData;
+	fstream MyFile;
+	MyFile.open(FileName, ios::in);
+	if (MyFile.is_open())
+	{
+		string line;
+		sClient Client;
+		while (getline(MyFile, line))
+		{
+			Client = ConvertLinetoRecord(line);
+			if (Client.AccountNumber == AccountNumber)
+			{
+				MyFile.close();
+				return true;
+			}
+			vClientData.push_back(Client);
+		}
+		MyFile.close();
+	}
+	return false;
+}
+
+vector <sClient> LoadCleintsDataFromFile(string  FileName)
+{
+	vector <sClient> vClient;
+
+
+	fstream MyFile;
+	MyFile.open(FileName, ios::in);
+	if (MyFile.is_open())
+	{
+		string line;
+		sClient Client;
+		while (getline(MyFile, line))
+		{
+			Client = ConvertLinetoRecord(line);
+			vClient.push_back(Client);
+		}
+		MyFile.close();
+	}
+	return vClient;
+}
+bool FindClientByAccountNumber(string AccountNumber, vector <sClient> vClient, sClient& Client)
+{
+
+
+	for (sClient c : vClient)
+	{
+		if (c.AccountNumber == AccountNumber)
+		{
+			Client = c;
+			return true;
+		}
+	}
+	return false;
+
+}
+
+bool MarkClientForDeleteByAccountNumber(string AccountNumber, vector <sClient>& vClient)
+{
+	for (sClient& c : vClient)
+	{
+		if (c.AccountNumber == AccountNumber)
+		{
+			c.MarkForDelete = true;
+			return true;
+		}
+	}
+	return false;
+}
+void PrintClientCard(sClient Client)
+{
+
+	cout << "\nThe following are the client details:\n";
+	cout << "\nAccount Number : " << Client.AccountNumber;
+	cout << "\nPin Code       : " << Client.PinCode;
+	cout << "\nName           : " << Client.Name;
+	cout << "\nPhone          : " << Client.Phone;
+	cout << "\nAccountBalance :" << Client.AccountBalance;
+}
+vector <sClient> SaveCleintsDataToFile(string FileName, vector <sClient>vClient)
+{
+	string DataLine;
+	fstream MyFile;
+	MyFile.open(FileName, ios::out);
+	if (MyFile.is_open())
+	{
+		for (sClient& c : vClient)
+		{
+			if (c.MarkForDelete == false)
+			{
+				DataLine = ConvertRecordToLine(c);
+				MyFile << DataLine << endl;
+			}
+		}
+		MyFile.close();
+	}
+	return vClient;
+}
+
+bool DeleteClientByAccountNumber(string AccountNumber, vector<sClient>& vClient)
+{
+	sClient Client;
+	char Answer = 'n';
+
+	if (FindClientByAccountNumber(AccountNumber, vClient, Client))
+	{
+		PrintClientCard(Client);
+
+		cout << "\nAre you sure you want to delete this client? y/n? ";
+		cin >> Answer;
+
+		if (toupper(Answer) == 'Y')
+		{
+			MarkClientForDeleteByAccountNumber(AccountNumber, vClient);
+
+			SaveCleintsDataToFile(ClientsFileName, vClient);
+			vClient = LoadCleintsDataFromFile(ClientsFileName);
+
+			cout << "\n\nClient Deleted Successfully.\n";
+			return true;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	else
+	{
+		cout << "\nClient with Account Number (" << AccountNumber
+			<< ") is Not Found!\n";
+		return false;
+	}
+}
+sClient ChangeClientRecord(string AccountNumber)
+{
+	sClient Client;
+	Client.AccountNumber = AccountNumber;
+	cout << "\n\nPleas Entar Pin Code: ";
+	getline(cin >> ws, Client.PinCode);
+	cout << "Pleas Entar Your Name: ";
+	getline(cin, Client.Name);
+	cout << "Pleas Entar Your Phone: ";
+	getline(cin, Client.Phone);
+	cout << "Pleas Entar Account Balance: ";
+	cin >> Client.AccountBalance;
+
+	return Client;
+}
+bool UpdateClientByAccountNumber(string AccountNumber, vector <sClient>& vClient)
+{
+
+	char Answer = 'n';
+	sClient Client;
+	if (FindClientByAccountNumber(AccountNumber, vClient, Client))
+	{
+		PrintClientCard(Client);
+
+		cout << "\n Are you sure you want to update this client? y/n? ";
+		cin >> Answer;
+		if (toupper(Answer) == 'Y')
+		{
+			for (sClient& c : vClient)
+			{
+				if (c.AccountNumber == AccountNumber)
+				{
+					c = ChangeClientRecord(AccountNumber);
+					break;
+				}
+			}
+			SaveCleintsDataToFile(ClientsFileName, vClient);
+			cout << "\n\nClient update successfully.\n";
+			return true;
+		}
+		return false;
+	}
+	else
+	{
+		cout << "\n\nClient with about number " << AccountNumber << "not found.\n";
+		return false;
+	}
+
+
+
+}
+
+//////////////////////////////////////////////////////////////////////////
+//////////////////////////////////User/////////////////////////////////////
+
+stUser ConvertUserLinetoRecord(string Line, string Seperator = "#//#")
+{
+	stUser User;
+	vector <string >vUserData;
+	vUserData = SplitString(Line, Seperator);
+
+	User.UserName = vUserData[0];
+	User.Password = vUserData[1];
+	User.Permissions = stoi(vUserData[2]);
+
+	return User;
+}
+string ConvertUserRecordToLine(stUser User, string Seperator = "#//#")
+{
+	string stUserRead = "";
+	stUserRead += User.UserName + Seperator;
+	stUserRead += User.Password + Seperator;
+	stUserRead += to_string(User.Permissions);
+
+	return stUserRead;
+}
+vector <stUser> LoadUsersDataFromFile(string  FileName)
+{
+	vector <stUser> vUser;
+
+	fstream MyFile;
+	MyFile.open(FileName, ios::in);
+	if (MyFile.is_open())
+	{
+		string line;
+		stUser User;
+		while (getline(MyFile, line))
+		{
+			User = ConvertUserLinetoRecord(line);
+			vUser.push_back(User);
+		}
+		MyFile.close();
+	}
+	return vUser;
+}
+bool FindUserByUserName(string UserName, vector <stUser> vUser, stUser& User)
+{
+
+
+	for (stUser c : vUser)
+	{
+		if (c.UserName == UserName)
+		{
+			User = c;
+			return true;
+		}
+	}
+	return false;
+
+}
+
+bool UserExistsByUsername(string Username, string  FileName)
+{
+	
+	fstream MyFile;
+	MyFile.open(FileName, ios::in);
+	if (MyFile.is_open())
+	{
+		string line;
+		stUser User;
+		while (getline(MyFile, line))
+		{
+			User = ConvertUserLinetoRecord(line);
+			if (User.UserName == Username)
+			{
+				MyFile.close();
+				return true;
+			}
+			
+		}
+		MyFile.close();
+	}
+	return false;
+}
+string ReadUserName()
+{
+	string UserName = "";
+	cout << "Pleas Entear User Name: ";
+	cin >> UserName;
+	return UserName;
+}
+void PrintUserRecordLine(stUser User)
+{
+	cout << "| " << setw(15) << left << User.UserName;
+	cout << "| " << setw(10) << left << User.Password;
+	cout << "| " << setw(40) << left << User.Permissions;
+	
+}
+void PrintUserCard(stUser User)
+{
+
+	cout << "\nThe following are the User details:\n";
+	cout << "\nUser Name      : " << User.UserName;
+	cout << "\nPassword       : " << User.Password;
+	cout << "\nPermissions    : " << User.Permissions;
+	
+}
+bool MarkUserForDeleteByUsername(string Username, vector <stUser>& vUser)
+{
+	for (stUser& c : vUser)
+	{
+		if (c.UserName == Username)
+		{
+			c.MarkForDelete = true;
+			return true;
+		}
+	}
+	return false;
+}
+vector <stUser> SaveUsersDataToFile(string FileName, vector <stUser>vUser)
+{
+	string DataLine;
+	fstream MyFile;
+	MyFile.open(FileName, ios::out);
+	if (MyFile.is_open())
+	{
+		for (stUser& c : vUser)
+		{
+			if (c.MarkForDelete == false)
+			{
+				DataLine = ConvertUserRecordToLine(c);
+				MyFile << DataLine << endl;
+			}
+		}
+		MyFile.close();
+	}
+	return vUser;
+}
+bool DeleteUserByUsername(string Username, vector <stUser>&vUser)
+{
+	stUser User;
+	char Answer = 'n';
+	if (Username == "Admin")
+	{
+		cout << "\n\nYou cannot Delete This User.";
+		return false;
+	}
+	if (FindUserByUserName(Username, vUser, User))
+	{
+		
+		PrintUserCard(User);
+
+		cout << "\nAre you sure you want to delete this User? y/n? ";
+		cin >> Answer;
+
+		if (toupper(Answer) == 'Y')
+		{
+			MarkUserForDeleteByUsername(Username, vUser);
+
+			SaveUsersDataToFile(UsersFileName, vUser);
+			vUser = LoadUsersDataFromFile(UsersFileName);
+
+			cout << "\n\nUser Deleted Successfully.\n";
+			return true;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	else
+	{
+		cout << "\nUser with User Name (" << Username
+			<< ") is Not Found!\n";
+		return false;
+	}
+}
+int ReadPermissionsToSet();
+stUser ReadNewUser()
+{
+
+	stUser User;
+	cout << "Entear User Name: ";
+	getline(cin >> ws, User.UserName);
+
+	while (UserExistsByUsername(User.UserName, UsersFileName))
+	{
+
+		cout << "\nUser Name with [" << User.UserName <<
+			"]already exists, Enter another User Name ? \n";
+
+		getline(cin >> ws, User.UserName);
+	}
+	cout << "Entear Password: ";
+	getline(cin, User.Password);
+	cout << "Entear Permissions: ";
+	User.Permissions = ReadPermissionsToSet();
+	
+	return User;
+
+
+}
+stUser ChangeUserRecord(string UserName)
+{
+	stUser User;
+	User.UserName = UserName;
+	cout << "\n\nPleas Entar Password: ";
+	getline(cin >> ws, User.Password);
+	cout << "Pleas Entar Permissions: ";
+	User.Permissions = ReadPermissionsToSet();
+
+	return User;
+}
+bool UpdateUserByUsername(string Username, vector <stUser>&vUser)
+{
+
+	char Answer = 'n';
+	stUser User;
+	if (FindUserByUserName(Username, vUser, User))
+	{
+		PrintUserCard(User);
+
+		cout << "\n Are you sure you want to update this User? y/n? ";
+		cin >> Answer;
+		if (toupper(Answer) == 'Y')
+		{
+			for (stUser& c : vUser)
+			{
+				if (c.UserName == Username)
+				{
+					c = ChangeUserRecord(Username);
+					break;
+				}
+			}
+			SaveUsersDataToFile(UsersFileName, vUser);
+			cout << "\n\nUser update successfully.\n";
+			return true;
+		}
+		return false;
+	}
+	else
+	{
+		cout << "\n\nUser with about User name " << Username << "not found.\n";
+		return false;
+	}
+
+
+
+}
+void AddNewUser()
+{
+	stUser User;
+	User = ReadNewUser();
+
+	AddDataLineToFile(UsersFileName, ConvertUserRecordToLine(User, "#//#"));
+}
+void AddNewUsers()
+{
+	char AddMor;
+	do
+	{
+		cout << "Adding New User:\n\n";
+		AddNewUser();
+
+		cout << "\nUser Add Successfully, do you want to add more Users? Y/N? ";
+		cin >> AddMor;
+
+	} while (toupper(AddMor) == 'Y');
+}
+void ShowAllUsersScreen()
+{
+	vector <stUser>vUser = LoadUsersDataFromFile(UsersFileName);
+
+	cout << "\n\t\t\t\t\tUser List (" << vUser.size() << ") User(s).";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	
+	cout << "| " << setw(15) << left << "User Name";
+	cout << "| " << setw(10) << left << "Password";
+	cout << "| " << setw(40) << left << "Permissions";
+	
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	if (vUser.size() == 0)
+	{
+		cout << "\t\t\t\tNo Users Available In the System!";
+	}
+	else
+	{
+		for (stUser User : vUser)
+		{
+			PrintUserRecordLine(User);
+			cout << endl;
+		}
+	}
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+
+}
+void ShowAddNewUsersScreen()
+{
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Add New Users Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	AddNewUsers();
+
+}
+void ShowDeleteUserScreen()
+{
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Delete Users Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	string UserName = ReadUserName();
+	vector <stUser> vUser = LoadUsersDataFromFile(UsersFileName);
+	DeleteUserByUsername(UserName, vUser);
+}
+void ShowUpdateUserScreen()
+{
+	
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t(Update Users Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	string UserName = ReadUserName();
+	vector <stUser> vUser = LoadUsersDataFromFile(UsersFileName);
+	UpdateUserByUsername(UserName, vUser);
+}
+void ShowFindUserScreen()
+{
+	
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Find Users Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	stUser User;
+	string UserName = ReadUserName();
+	vector <stUser> vUser = LoadUsersDataFromFile(UsersFileName);
+	if (FindUserByUserName(UserName, vUser, User))
+	{
+		PrintUserCard(User);
+	}
+	else
+	{
+		cout << "\nThis User (" << UserName << ") Not found.\n";
+	}
+}
+
+short ReadManageUsersMenueOption()
+{
+	short num = 0;
+	cout << "Choose what do you want to do ? [1 to 6] ? ";
+	cin >> num;
+	return num;
+}
+void GoBackToManageUsersMenue()
+{
+	cout << "\n\nPress any key to go back to Manage Users Menue...";
+	system("pause>0");
+	ShowManageUsersMenue();
+
+}
+void PerformManageUsersMenueOption(enManageUsersMenue ManageUsersMenue)
+{
+	
+
+	switch (ManageUsersMenue)
+	{
+	case enManageUsersMenue::eListUser:
+	{
+		system("cls");
+		ShowAllUsersScreen();
+		GoBackToManageUsersMenue();
+		break;
+	}
+	case enManageUsersMenue::eAddNewUser:
+	{
+		system("cls");
+		ShowAddNewUsersScreen();
+		GoBackToManageUsersMenue();
+		break;
+	}
+	case enManageUsersMenue::eDeleteUser:
+	{
+		system("cls");
+		ShowDeleteUserScreen();
+		GoBackToManageUsersMenue();
+		break;
+	}
+	case enManageUsersMenue::eUpdateUser:
+	{
+		system("cls");
+		ShowUpdateUserScreen();
+		GoBackToManageUsersMenue();
+		break;
+	}
+	case enManageUsersMenue::eFindUser:
+	{
+		system("cls");
+		ShowFindUserScreen();
+		GoBackToManageUsersMenue();
+		break;
+	}
+	
+	case enManageUsersMenue::eMainMenu:
+	{
+		system("cls");
+		ShowMainMenue();
+		break;
+	}
+
+
+	}
+
+}
+void ShowAccessDeniedMessage()
+{
+	cout << "\nAccess Denied, You don't have permission to do this,"
+		" Please contact your Admin.";
+}
+
+void ShowManageUsersMenue()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pManageUsers))
+	{
+		ShowAccessDeniedMessage();
+		GoBackToMainMenue();
+		return;
+	}
+	system("cls");
+
+	cout << "===========================================\n";
+	cout << "\t\tManage Users Menue Screen\n";
+	cout << "===========================================\n";
+	cout << "\t[1] Show User List.\n";
+	cout << "\t[2] Add New User.\n";
+	cout << "\t[3] Delete User.\n";
+	cout << "\t[4] Update User Info.\n";
+	cout << "\t[5] Find User.\n";
+	cout << "\t[6] Main Menu.\n";
+	cout << "===========================================\n";
+
+
+	PerformManageUsersMenueOption((enManageUsersMenue)ReadManageUsersMenueOption());
+
+
+}
+
+
+
+
+
+//////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////
+
+
+
+
+void PrintClientRecordLine(sClient Client)
+{
+	cout << "| " << setw(15) << left << Client.AccountNumber;
+	cout << "| " << setw(10) << left << Client.PinCode;
+	cout << "| " << setw(40) << left << Client.Name;
+	cout << "| " << setw(12) << left << Client.Phone;
+	cout << "| " << setw(12) << left << Client.AccountBalance;
+}
+void ShowAllClientsScreen()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pListClients))
+	{
+		ShowAccessDeniedMessage();
+		return;
+	}
+
+
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+
+	cout << "\n\t\t\t\t\tClient List (" << vClient.size() << ") vClient(s).";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	cout << "| " << setw(15) << left << "AccountNumber";
+	cout << "| " << setw(10) << left << "PinCode";
+	cout << "| " << setw(40) << left << "Name";
+	cout << "| " << setw(12) << left << "Phone";
+	cout << "| " << setw(12) << left << "AccountBalance";
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	if (vClient.size() == 0)
+	{
+		cout << "\t\t\t\tNo Clients Available In the System!";
+	}
+	else
+	{
+		for (sClient Client : vClient)
+		{
+			PrintClientRecordLine(Client);
+			cout << endl;
+		}
+	}
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+
+}
+
+void ShowAddNewClientsScreen()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pAddNewClient))
+	{
+		ShowAccessDeniedMessage();
+		return;
+	}
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Add New Clients Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	AddNewClients();
+
+}
+void ShowDeleteClientScreen()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pDeleteClient))
+	{
+		ShowAccessDeniedMessage();
+		return;
+	}
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Delete Clients Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	string AccountNumber = ReadClientAccountNumber();
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	DeleteClientByAccountNumber(AccountNumber, vClient);
+}
+void ShowUpdateClientScreen()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pUpdateClients))
+	{
+		ShowAccessDeniedMessage();
+		return;
+	}
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t(Update Clients Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	string AccountNumber = ReadClientAccountNumber();
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	UpdateClientByAccountNumber(AccountNumber, vClient);
+}
+void ShowFindClientScreen()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pFindClient))
+	{
+		ShowAccessDeniedMessage();
+		return;
+	}
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Find Clients Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	sClient Client;
+	string AccountNumber = ReadClientAccountNumber();
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	if (FindClientByAccountNumber(AccountNumber, vClient, Client))
+	{
+		PrintClientCard(Client);
+	}
+	else
+	{
+		cout << "\nThis client (" << AccountNumber << ") Not found.\n";
+	}
+}
+
+
+
+bool DepositBalanceToClientByAccountNumber(string AccountNumber, double amount, vector <sClient>& vClient)
+{
+	sClient Client;
+
+	char sure;
+	cout << "Are you sure you want to perform this transaction? y/n? ";
+	cin >> sure;
+	if (tolower(sure) == 'y')
+	{
+		for (sClient& c : vClient)
+		{
+			if (c.AccountNumber == AccountNumber)
+			{
+				c.AccountBalance += amount;
+				SaveCleintsDataToFile(ClientsFileName, vClient);
+				cout << "Done successfully new balance: " << c.AccountBalance;
+
+				return true;
+			}
+
+		}
+	}
+	return false;
+}
+void ShowDepositScreen()
+{
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Deposit Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	sClient Client;
+	string AccountNumber = ReadClientAccountNumber();
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	while (!FindClientByAccountNumber(AccountNumber, vClient, Client))
+	{
+		cout << "Client with [" << AccountNumber << "] does not exist.\n";
+		AccountNumber = ReadClientAccountNumber();
+	}
+
+	PrintClientCard(Client);
+	double Amount = 0;
+	cout << "\nPlease enter deposit amount? ";
+	cin >> Amount;
+	DepositBalanceToClientByAccountNumber(AccountNumber, Amount, vClient);
+
+}
+void ShowWithdrawScreen()
+{
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+	cout << "\n\t\t\t\t\t (Withdraw Screen) ";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	sClient Client;
+	string AccountNumber = ReadClientAccountNumber();
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	while (!FindClientByAccountNumber(AccountNumber, vClient, Client))
+	{
+		cout << "Client with [" << AccountNumber << "] does not exist.\n";
+		AccountNumber = ReadClientAccountNumber();
+	}
+
+	PrintClientCard(Client);
+	double Amount = 0;
+	cout << "\nPlease enter Withdraw amount? ";
+	cin >> Amount;
+
+	while (Amount > Client.AccountBalance)
+	{
+
+		cout << "\nIf the amount exceeds the balance, you can withdraw up to: "
+			<< Client.AccountBalance;
+		cout << "Please enter another amount? ";
+		cin >> Amount;
+	}
+	DepositBalanceToClientByAccountNumber(AccountNumber, Amount * -1, vClient);
+
+
+
+
+
+}
+void PrintClientRecordBalanceLine(sClient Client)
+{
+	cout << "| " << setw(15) << left << Client.AccountNumber;
+	cout << "| " << setw(40) << left << Client.Name;
+	cout << "| " << setw(12) << left << Client.AccountBalance;
+}
+void GoBackToTransactionMenue()
+{
+	cout << "\n\nPress any key to go back to Transaction Menue...";
+	system("pause>0");
+	ShowTransactionsMenue();
+}
+void ShowTotalBalances()
+{
+	vector <sClient> vClient = LoadCleintsDataFromFile(ClientsFileName);
+	cout << "\n\t\t\t\t\tBalances List (" << vClient.size() << ") vClient(s).";
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	cout << "| " << setw(15) << left << "AccountNumber";
+	cout << "| " << setw(40) << left << "Name";
+	cout << "| " << setw(12) << left << "AccountBalance";
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	double TotalBalance = 0;
+	if (vClient.size() == 0)
+	{
+		cout << "\t\t\t\tNo Clients Available In the System!";
+	}
+	else
+	{
+		for (sClient Client : vClient)
+		{
+			TotalBalance += Client.AccountBalance;
+			PrintClientRecordBalanceLine(Client);
+			cout << endl;
+		}
+	}
+
+	cout << "\n_______________________________________________________";
+	cout << "_________________________________________ \n";
+
+	cout << "\t\t\t\t\tTotalBalance = " << TotalBalance << endl;
+
+
+}
+void ShowTotalbalancesScreen()
+{
+
+	ShowTotalBalances();
+
+
+}
+
+short RaedTransactionMenue()
+{
+	short num = 0;
+	cout << "Choose what do you want to do ? [1 to 4] ? ";
+	cin >> num;
+	return num;
+}
+void PerfromTransactionMenu(enTransactionMenue TransactionMenueOptions)
+{
+	switch (TransactionMenueOptions)
+	{
+	case enTransactionMenue::eDeposit:
+	{
+		system("cls");
+		ShowDepositScreen();
+		GoBackToTransactionMenue();
+		break;
+	}
+	case enTransactionMenue::eWithdraw:
+	{
+		system("cls");
+		ShowWithdrawScreen();
+		GoBackToTransactionMenue();
+		break;
+	}
+	case enTransactionMenue::eShowTotalbalances:
+	{
+		system("cls");
+		ShowTotalbalancesScreen();
+		GoBackToTransactionMenue();
+		break;
+	}
+	case enTransactionMenue::eShowMainMenue:
+	{
+
+		ShowMainMenue();
+		break;
+	}
+
+
+	}
+
+}
+void ShowTransactionsMenue()
+{
+	if (!CheckAccessPermission(enMainMenuePermissions::pTranactions))
+	{
+		ShowAccessDeniedMessage();
+		GoBackToMainMenue();
+		return;
+	}
+	system("cls");
+	cout << "===========================================\n";
+	cout << "\t\tTransaction menu screen\n";
+	cout << "===========================================\n";
+	cout << "\t[1] Deposit.\n";
+	cout << "\t[2] Withdraw.\n";
+	cout << "\t[3] Total balances.\n";
+	cout << "\t[4] Mian Menue\n";
+	cout << "===========================================\n";
+	PerfromTransactionMenu((enTransactionMenue)RaedTransactionMenue());
+}
+
+
+
+void ShowEndScreen()
+{
+	cout << "\n-----------------------------------\n";
+	cout << "\tProgram Ends :-)";
+	cout << "\n-----------------------------------\n";
+}
+void GoBackToMainMenue()
+{
+	cout << "\n\nPress any key to go back to Main Menue...";
+	system("pause>0");
+	ShowMainMenue();
+
+}
+short ReadMainMenueOption()
+{
+	short num = 0;
+	cout << "Choose what do you want to do ? [1 to 8] ? ";
+	cin >> num;
+	return num;
+}
+void PerfromMainMenueOption(enMainMenueOptions MainMenueOptions)
+{
+	switch (MainMenueOptions)
+	{
+	case enMainMenueOptions::eListClients:
+	{
+		system("cls");
+		ShowAllClientsScreen();
+		GoBackToMainMenue();
+		break;
+	}
+	case enMainMenueOptions::eAddNewClient:
+	{
+		system("cls");
+		ShowAddNewClientsScreen();
+		GoBackToMainMenue();
+		break;
+	}
+	case enMainMenueOptions::eDeleteClient:
+	{
+		system("cls");
+		ShowDeleteClientScreen();
+		GoBackToMainMenue();
+		break;
+	}
+	case enMainMenueOptions::eUpdateClient:
+	{
+		system("cls");
+		ShowUpdateClientScreen();
+		GoBackToMainMenue();
+		break;
+	}
+	case enMainMenueOptions::eFindClient:
+	{
+		system("cls");
+		ShowFindClientScreen();
+		GoBackToMainMenue();
+		break;
+	}
+	case enMainMenueOptions::eShowTransactionsMenue:
+	{
+		system("cls");
+		ShowTransactionsMenue();
+		break;
+	}
+	case enMainMenueOptions::eManageUsers:
+	{
+		system("cls");
+		ShowManageUsersMenue();
+		break;
+	}
+	case enMainMenueOptions::eExit:
+	{
+		system("cls");
+		Login();
+		break;
+	}
+
+
+	}
+
+}
+void ShowMainMenue()
+{
+	system("cls");
+
+	cout << "===========================================\n";
+	cout << "\t\tMain Menue Screen\n";
+	cout << "===========================================\n";
+	cout << "\t[1] Show Client List.\n";
+	cout << "\t[2] Add New Client.\n";
+	cout << "\t[3] Delete Client.\n";
+	cout << "\t[4] Update Client Info.\n";
+	cout << "\t[5] Find Client.\n";
+	cout << "\t[6] Transaction Menu.\n";
+	cout << "\t[7] Manage Users.\n";
+	cout << "\t[8] Logout.\n";
+	cout << "===========================================\n";
+
+
+	PerfromMainMenueOption((enMainMenueOptions)ReadMainMenueOption());
+
+
+}
+
+
+int ReadPermissionsToSet()
+{
+	int Permissions = 0;
+	char Answer;
+	cout << "\nDo you want to give full access? y/n? ";
+
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		return -1;
+	}
+
+	cout << "\nDo you want to give access to: Show Client List? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pListClients;
+	}
+
+	cout << "\nDo you want to give access to: Add New Client? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pAddNewClient;
+	}
+
+	cout << "\nDo you want to give access to: Delete Client? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pDeleteClient;
+	}
+
+	cout << "\nDo you want to give access to: Update Client? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pUpdateClients;
+	}
+	cout << "\nDo you want to give access to: Find Client? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pFindClient;
+	}
+
+	cout << "\nDo you want to give access to: Find Transactions? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pTranactions;
+	}
+
+	cout << "\nDo you want to give access to: Manage Users? y/n? ";
+	cin >> Answer;
+	if (toupper(Answer) == 'Y')
+	{
+		Permissions |= enMainMenuePermissions::pManageUsers;
+	}
+
+	return Permissions;
+
+}
+bool CheckAccessPermission(enMainMenuePermissions Permission)
+{
+	if (CurrentUser.Permissions == enMainMenuePermissions::eAll)
+		return true;
+	if ((CurrentUser.Permissions & Permission) == Permission)
+		return true;
+	else
+		return false;
+}
+bool FindUserByUsernameAndPassword(string UserName, string Password, stUser& User)
+{
+
+	vector <stUser> vUser = LoadUsersDataFromFile(UsersFileName);
+	for (stUser c : vUser)
+	{
+		if (c.UserName == UserName && c.Password == Password)
+		{
+			User = c;
+			return true;
+		}
+	}
+	return false;
+}
+bool LoadUserInfo(string Username, string Password)
+{
+	return  (FindUserByUsernameAndPassword
+	(Username, Password, CurrentUser));
+
+
+}
+void Login()
+{
+	
+	
+	bool LoginFaild = false;
+	string Username, Password;
+	do
+	{
+		system("cls");
+		cout << "\n---------------------------------\n";
+		cout << "\tLogin Screen";
+		cout << "\n---------------------------------\n";
+
+		if (LoginFaild)
+			cout << "Invlaid Username/Password!\n";
+
+		cout << "Enter Username? ";
+		cin >> Username;
+		cout << "Enter Password? ";
+		cin >> Password;
+
+		LoginFaild = !LoadUserInfo(Username, Password);
+
+		
+		
+	} while (LoginFaild);
+	ShowMainMenue();
+}
+
+int main()
+{
+	Login();
+	system("pause>0");
+	return 0;
+}
